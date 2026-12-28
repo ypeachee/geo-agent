@@ -76,3 +76,10 @@ Waveforms and field SEG-Y files are not committed (size / course policy). Script
 - To add a skill: drop `SKILL.md` + `run.py` into `.agents/skills/<name>/` — it appears in the sidebar and Pi routes to it, no web code change needed.
 
 - Web UI extras (2026-12-28): skill manager (upload skill zip -> validated install into `.agents/skills/`, delete with backup in `.skill_backups/`); history drawer from Pi sessions; per-run archive in `out/web_runs/*.json|md`; "导出报告" downloads a single-file printable HTML report with embedded images; tool-call rows expand to show args/result.
+
+## Quick start for others (no Pi / Node needed)
+1. Install Python 3.10+.
+2. Double-click `start_web.bat` (first run installs `requirements.txt`, opens http://127.0.0.1:8770/).
+3. Top-right "设置" → paste your own DeepSeek API key (from platform.deepseek.com; saved to `~/.geo-agent/config.json`) → "测试连接" → done.
+
+The web agent calls DeepSeek directly with a built-in tool loop (`read_skill` / `run_skill`); skills stay in the Pi-compatible `.agents/skills/<name>/SKILL.md + run.py` format, so the same skills work in Pi and in this web app.

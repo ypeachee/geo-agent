@@ -196,6 +196,21 @@ button{font:inherit;cursor:pointer;color:inherit}
 .tool-detail .lbl{font-size:13px;color:var(--ink-soft);margin:4px 0 2px}
 .tool-detail pre{margin:0;background:rgba(14,17,22,.04);border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:13px;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto;color:var(--ink)}
 
+
+/* 设置弹窗 */
+.modal .field{margin:12px 0}
+.modal label.f{display:block;font-size:13px;color:var(--ink-soft);margin-bottom:5px}
+.modal .txt{width:100%;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:8px 10px;font:inherit;font-size:14px;color:var(--ink);outline:none;font-family:var(--mono)}
+.modal .txt:focus{border-color:var(--line2)}
+.modal .row-btns{display:flex;gap:8px;margin-top:16px}
+.btn-primary{border:none;background:var(--accent);color:var(--on-accent);border-radius:6px;padding:8px 18px;font-size:14px;font-weight:600;transition:transform .16s var(--spring)}
+.btn-primary:active{transform:scale(.96)}
+.btn-sec{border:1px solid var(--line);background:none;border-radius:6px;padding:8px 14px;font-size:14px;color:var(--ink)}
+.btn-sec:hover{border-color:var(--line2)}
+.set-status{font-size:13px;margin-top:10px;min-height:20px;color:var(--ink-soft)}
+.set-status.ok{color:var(--teal)}
+.set-status.bad{color:#b33814}
+
 /* 输入区 */
 .composer-wrap{padding:8px 36px 16px;background:var(--paper)}
 .composer-inner{max-width:860px;margin:0 auto}
@@ -262,7 +277,8 @@ button{font:inherit;cursor:pointer;color:inherit}
     <div class="topbar">
       <div class="t"><b>对话</b>模型选技能，数值由工具计算</div>
       <div style="display:flex;gap:8px;align-items:center">
-        <span class="t" style="font-family:var(--mono)">Pi × DeepSeek</span>
+        <span class="t" style="font-family:var(--mono)">DeepSeek 驱动</span>
+        <button class="tb-btn" id="settingsBtn">设置</button>
         <button class="tb-btn" id="historyBtn">历史</button>
         <button class="tb-btn" id="exportBtn">导出报告</button>
       </div>
@@ -709,6 +725,38 @@ async function uploadSkillZip(file){
   }catch(e){ resBox.innerHTML=`<div class="bad">安装失败：${esc(e.message)}</div>`; toast('技能安装失败：'+e.message); }
 }
 
+
+/* ================= 设置 ================= */
+async function openSettings(){
+  try{
+    const r=await fetch('/api/settings'); const st=await r.json();
+    $('#setKey').value=''; $('#setKeyMask').textContent = st.has_key ? ('（已保存 '+st.masked+'）') : '（未保存）';
+    $('#setBase').value=st.base_url||'';
+    const s=$('#setStatus'); s.className='set-status'; s.textContent='';
+    $('#settingsModal').classList.add('show'); setTimeout(()=>$('#setKey').focus(), 60);
+  }catch(e){ toast('读取设置失败：'+e.message); }
+}
+function closeSettings(){ $('#settingsModal').classList.remove('show'); }
+async function saveSettings(){
+  const st=$('#setStatus'); const key=$('#setKey').value.trim(); const base=$('#setBase').value.trim();
+  try{
+    const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:key||undefined, base_url:base||undefined})});
+    const s=await r.json(); if(!r.ok) throw new Error(s.error||('HTTP '+r.status));
+    st.className='set-status ok'; st.textContent = s.has_key ? ('已保存（'+s.masked+'）') : '已保存，但还没有 Key';
+    $('#setKey').value=''; $('#setKeyMask').textContent = s.has_key ? ('（已保存 '+s.masked+'）') : '（未保存）';
+    toast('设置已保存');
+  }catch(e){ st.className='set-status bad'; st.textContent='保存失败：'+e.message; }
+}
+async function testSettings(){
+  const st=$('#setStatus');
+  if($('#setKey').value.trim()) await saveSettings();
+  st.className='set-status'; st.textContent='测试中…';
+  try{
+    const r=await fetch('/api/settings/test',{method:'POST'}); const j=await r.json();
+    if(!r.ok || !j.ok) throw new Error(j.error||'失败');
+    st.className='set-status ok'; st.textContent='连接成功：'+(j.model||'')+' 回复 '+(j.reply||'OK');
+  }catch(e){ st.className='set-status bad'; st.textContent='连接失败：'+e.message; }
+}
 async function init(){
   const r=await fetch('/api/skills'); const data=await r.json();
   state.skills=data.skills||[]; state.tools=data.builtin_tools||[];
@@ -739,7 +787,16 @@ async function init(){
   $('#drawerClose').onclick=closeDrawer;
   $('#drawerMask').onclick=closeDrawer;
   $('#exportBtn').onclick=exportReport;
-  document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeDrawer(); closeSkillModal(); } });
+  $('#settingsBtn').onclick=openSettings;
+  $('#settingsClose').onclick=closeSettings;
+  $('#settingsModal').onclick=e=>{ if(e.target.id==='settingsModal') closeSettings(); };
+  $('#setSave').onclick=saveSettings;
+  $('#setTest').onclick=testSettings;
+  try{
+    const sr=await fetch('/api/settings'); const sj=await sr.json();
+    if(!sj.has_key){ setTimeout(()=>{ toast('先填一下 DeepSeek API Key'); openSettings(); }, 400); }
+  }catch(e){}
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeDrawer(); closeSkillModal(); closeSettings(); } });
   const comp=$('#composer');
   ['dragenter','dragover'].forEach(ev=> document.addEventListener(ev, e=>{ e.preventDefault(); comp.classList.add('drag'); }));
   ['dragleave','drop'].forEach(ev=> document.addEventListener(ev, e=>{ e.preventDefault(); if(ev==='dragleave' && e.relatedTarget) return; comp.classList.remove('drag'); }));
@@ -762,6 +819,27 @@ init();
     <label class="drop" id="skillDrop">把 skill zip 拖到这里，或点击选择<input type="file" id="skillZip" accept=".zip" hidden></label>
     <div class="result" id="skillResult"></div>
     <div class="admin-list" id="skillAdminList"></div>
+  </div>
+</div>
+<div class="modal-mask" id="settingsModal">
+  <div class="modal" style="width:500px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <h3>设置</h3><button class="icon-btn" id="settingsClose" aria-label="关闭">×</button>
+    </div>
+    <p class="hint">填自己的 DeepSeek API Key（在 platform.deepseek.com 创建），只保存在本机 <code>~/.geo-agent/config.json</code>；本机若已有 Pi 的 DeepSeek 凭据会自动复用。</p>
+    <div class="field">
+      <label class="f" for="setKey">DeepSeek API Key <span id="setKeyMask" style="font-family:var(--mono)"></span></label>
+      <input class="txt" id="setKey" type="password" placeholder="sk-..." autocomplete="off">
+    </div>
+    <div class="field">
+      <label class="f" for="setBase">API Base URL</label>
+      <input class="txt" id="setBase" type="text" placeholder="https://api.deepseek.com">
+    </div>
+    <div class="row-btns">
+      <button class="btn-primary" id="setSave">保存</button>
+      <button class="btn-sec" id="setTest">测试连接</button>
+    </div>
+    <div class="set-status" id="setStatus"></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>

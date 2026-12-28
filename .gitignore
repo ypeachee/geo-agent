@@ -19,3 +19,4 @@ Thumbs.db
 # runtime artifacts
 .skill_backups/
 data/uploads/
+web/data/

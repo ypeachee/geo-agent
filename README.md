@@ -2,6 +2,14 @@
 
 > English README: [README.en.md](README.en.md) ｜ Pi package: `geo-seismic-skills` (see bottom section)
 
+## 别人自己电脑跑（三步）
+1. 装 Python 3.10+（Windows 勾选 Add python.exe to PATH）；
+2. 双击 `start_web.bat`（首次自动 `pip install -r requirements.txt` 并打开浏览器 http://127.0.0.1:8770/）；
+3. 右上角「设置」填自己的 DeepSeek API Key（platform.deepseek.com 创建，存于 `~/.geo-agent/config.json`），点「测试连接」→ 直接用。
+
+不需要装 Pi / Node；`.agents/skills/` 仍保持 Pi 兼容的 SKILL.md + run.py 格式，两边都能用。示例数据：`python data/fetch.py`（miniSEED）或直接上传本地文件。
+
+
 安装：Python 3.14，执行 `pip install obspy numpy matplotlib`；确保 Ollama 已运行 `qwen3:8b-128k` 模型。
 运行：`python agent.py <中文问题>`，例如 `python agent.py "有哪些通道"`；加 `--gate` 开启「阶段闸门」（每完成一个阶段按 Enter 继续，输入 n 停止）。
 示例输出：`[step 1] 调 pick_p(...)`；报告结论含 P 波 UTC 时间与 SNR，`out/` 下有 `report.md`、`log.json` 和 png。
