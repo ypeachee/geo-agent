@@ -15,3 +15,7 @@ skills/**/out/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# runtime artifacts
+.skill_backups/
+data/uploads/
