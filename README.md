@@ -5,7 +5,7 @@
 ## 别人自己电脑跑（三步）
 1. 装 Python 3.10+（Windows 勾选 Add python.exe to PATH）；
 2. 双击 `start_web.bat`（首次自动 `pip install -r requirements.txt` 并打开浏览器 http://127.0.0.1:8770/）；
-3. 右上角「设置」填自己的 DeepSeek API Key（platform.deepseek.com 创建，存于 `~/.geo-agent/config.json`），点「测试连接」→ 直接用。
+3. 右上角「设置」填自己的 API Key，点「测试连接」→ 直接用。支持换别家模型：服务商下拉有 DeepSeek / OpenAI / 通义千问 / Kimi / GLM / SiliconFlow / OpenRouter / 本地 Ollama / 任意 OpenAI 兼容接口（填 Base URL + 模型名即可）；Key 存于 `~/.geo-agent/config.json`（按 Base URL 分别保存）。需要所选模型支持 function calling（工具调用）。
 
 不需要装 Pi / Node；`.agents/skills/` 仍保持 Pi 兼容的 SKILL.md + run.py 格式，两边都能用。示例数据：`python data/fetch.py`（miniSEED）或直接上传本地文件。
 

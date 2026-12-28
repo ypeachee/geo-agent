@@ -24,6 +24,17 @@ app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024
 MODELS = ["deepseek-flash", "deepseek-v4-pro"]
 DEFAULT_MODEL = "deepseek-flash"
 DEFAULT_BASE = "https://api.deepseek.com"
+PROVIDERS = [
+    {"id": "deepseek", "label": "DeepSeek", "base_url": "https://api.deepseek.com", "models": ["deepseek-flash", "deepseek-v4-pro"]},
+    {"id": "openai", "label": "OpenAI", "base_url": "https://api.openai.com/v1", "models": ["gpt-4.1", "gpt-4o", "gpt-4o-mini"]},
+    {"id": "qwen", "label": "通义千问 Qwen（阿里云）", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "models": ["qwen-plus", "qwen-max", "qwen-turbo"]},
+    {"id": "kimi", "label": "Moonshot Kimi", "base_url": "https://api.moonshot.cn/v1", "models": ["kimi-k2-turbo-preview", "moonshot-v1-8k"]},
+    {"id": "zhipu", "label": "智谱 GLM", "base_url": "https://open.bigmodel.cn/api/paas/v4", "models": ["glm-4-plus", "glm-4-flash"]},
+    {"id": "siliconflow", "label": "硅基流动 SiliconFlow", "base_url": "https://api.siliconflow.cn/v1", "models": ["deepseek-ai/DeepSeek-V3", "Qwen/Qwen2.5-72B-Instruct"]},
+    {"id": "openrouter", "label": "OpenRouter", "base_url": "https://openrouter.ai/api/v1", "models": ["openai/gpt-4o-mini", "anthropic/claude-3.7-sonnet", "google/gemini-2.5-flash"]},
+    {"id": "ollama", "label": "本地 Ollama（OpenAI 兼容）", "base_url": "http://127.0.0.1:11434/v1", "models": ["qwen3:8b"]},
+    {"id": "custom", "label": "自定义（任意 OpenAI 兼容接口）", "base_url": "", "models": []},
+]
 
 BUILTIN_TOOLS = [
     {"name": "list_channels", "label": "列通道", "group": "数据"},
@@ -59,21 +70,30 @@ def save_config(cfg):
     CONFIG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def get_api_key():
+def get_base_url():
     cfg = load_config()
-    k = (cfg.get("api_key") or os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    return (cfg.get("base_url") or os.environ.get("DEEPSEEK_BASE_URL") or DEFAULT_BASE).rstrip("/")
+
+
+def get_model():
+    cfg = load_config()
+    return cfg.get("model") or DEFAULT_MODEL
+
+
+def get_api_key(base_url=None):
+    cfg = load_config()
+    base = (base_url or get_base_url()).rstrip("/")
+    keys = cfg.get("keys") or {}
+    k = (keys.get(base) or cfg.get("api_key") or "").strip()
     if not k:
+        k = (os.environ.get("DEEPSEEK_API_KEY") or "").strip() if "deepseek" in base else ""
+    if not k and "deepseek" in base:
         p = Path.home() / ".pi" / "agent" / "auth.json"
         try:
             k = (json.loads(p.read_text(encoding="utf-8")).get("deepseek") or {}).get("key") or ""
         except Exception:
             k = ""
     return k
-
-
-def get_base_url():
-    cfg = load_config()
-    return (cfg.get("base_url") or os.environ.get("DEEPSEEK_BASE_URL") or DEFAULT_BASE).rstrip("/")
 
 
 # ---------------- 技能扫描 ----------------
@@ -123,7 +143,7 @@ def load_session(sid):
     try:
         return json.loads(sess_path(sid).read_text(encoding="utf-8"))
     except Exception:
-        return {"id": sid, "title": "", "model": DEFAULT_MODEL, "updated": now_iso(), "messages": [], "display": []}
+        return {"id": sid, "title": "", "model": get_model(), "updated": now_iso(), "messages": [], "display": []}
 
 
 def save_session(sess):
@@ -293,21 +313,30 @@ def api_skills():
 
 @app.get("/api/settings")
 def api_settings_get():
-    key = get_api_key()
-    return jsonify({"has_key": bool(key), "masked": ("…" + key[-4:]) if key else "", "base_url": get_base_url(),
-                    "model": load_config().get("model") or DEFAULT_MODEL, "models": MODELS})
+    base = get_base_url(); key = get_api_key(base); model = get_model()
+    return jsonify({"has_key": bool(key), "masked": ("…" + key[-4:]) if key else "", "base_url": base, "model": model,
+                    "providers": PROVIDERS, "models": MODELS})
 
 
 @app.post("/api/settings")
 def api_settings_post():
     data = request.get_json(silent=True) or {}
     cfg = load_config()
-    if data.get("api_key"):
-        cfg["api_key"] = data["api_key"].strip()
-    if data.get("base_url") is not None:
-        cfg["base_url"] = (data.get("base_url") or DEFAULT_BASE).strip().rstrip("/")
-    if data.get("model") in MODELS:
-        cfg["model"] = data["model"]
+    base = (data.get("base_url") or cfg.get("base_url") or DEFAULT_BASE).strip().rstrip("/")
+    if not (base.startswith("http://") or base.startswith("https://")):
+        return jsonify({"error": "Base URL 必须以 http:// 或 https:// 开头"}), 400
+    model = (data.get("model") or cfg.get("model") or DEFAULT_MODEL).strip()[:80]
+    cfg["base_url"] = base
+    cfg["model"] = model
+    if data.get("provider"):
+        cfg["provider"] = str(data.get("provider"))[:40]
+    api_key = (data.get("api_key") or "").strip()
+    if api_key:
+        keys = cfg.get("keys") or {}
+        keys[base] = api_key
+        cfg["keys"] = keys
+        if "deepseek" in base:
+            cfg["api_key"] = api_key
     save_config(cfg)
     return api_settings_get()
 
@@ -317,7 +346,7 @@ def api_settings_test():
     key = get_api_key()
     if not key:
         return jsonify({"ok": False, "error": "还没有填写 API Key"}), 400
-    payload = {"model": DEFAULT_MODEL, "messages": [{"role": "user", "content": "只回答 OK"}], "max_tokens": 20, "stream": False}
+    payload = {"model": get_model(), "messages": [{"role": "user", "content": "只回答 OK"}], "max_tokens": 20, "stream": False}
     req = urllib.request.Request(get_base_url() + "/chat/completions", data=json.dumps(payload).encode("utf-8"),
                                  headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
     try:
@@ -512,7 +541,7 @@ def api_chat():
     data = request.get_json(silent=True) or {}
     message = (data.get("message") or "").strip()
     sid = re.sub(r"[^A-Za-z0-9_-]", "", (data.get("session") or "default"))[:48] or "default"
-    model = data.get("model") if data.get("model") in MODELS else DEFAULT_MODEL
+    model = (data.get("model") or get_model() or DEFAULT_MODEL).strip()[:80] or DEFAULT_MODEL
     if not message:
         return jsonify({"error": "empty message"}), 400
 
@@ -522,14 +551,14 @@ def api_chat():
 
         run = {"session": sid, "model": model, "prompt": message, "started_at": now_iso(),
                "text": "", "tools": [], "error": None, "ended_at": None}
-        api_key = get_api_key()
+        base_url = get_base_url()
+        api_key = get_api_key(base_url)
         if not api_key:
             err = "还没有配置 API Key：点右上角「设置」，填入你的 DeepSeek API Key 后就能用。"
             run["error"] = err
             yield emit({"type": "error", "error": err})
             yield emit({"type": "done"})
             return
-        base_url = get_base_url()
         skills = scan_skills()
         skills_by_name = {s["name"]: s for s in skills}
         tools = skill_tools(skills)
@@ -580,7 +609,7 @@ def api_chat():
                     break
                 if tool_calls:
                     msg = {"role": "assistant", "content": content or "", "tool_calls": tool_calls}
-                    if reasoning:
+                    if reasoning and "deepseek" in base_url:
                         msg["reasoning_content"] = reasoning
                     messages.append(msg)
                     for tc in tool_calls:

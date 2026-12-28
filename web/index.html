@@ -277,7 +277,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     <div class="topbar">
       <div class="t"><b>对话</b>模型选技能，数值由工具计算</div>
       <div style="display:flex;gap:8px;align-items:center">
-        <span class="t" style="font-family:var(--mono)">DeepSeek 驱动</span>
+        <span class="t" style="font-family:var(--mono)" id="driverLabel">DeepSeek 驱动</span>
         <button class="tb-btn" id="settingsBtn">设置</button>
         <button class="tb-btn" id="historyBtn">历史</button>
         <button class="tb-btn" id="exportBtn">导出报告</button>
@@ -727,21 +727,39 @@ async function uploadSkillZip(file){
 
 
 /* ================= 设置 ================= */
+let SETTINGS_CACHE=null;
+function applySettings(s){
+  SETTINGS_CACHE=s;
+  const sel=$('#modelSel'); sel.innerHTML='';
+  const norm=u=>(u||'').replace(/\/$/,'');
+  const p=(s.providers||[]).find(x=> norm(x.base_url)===norm(s.base_url));
+  const models=[...new Set([...(p&&p.models||[]), s.model].filter(Boolean))];
+  models.forEach(m=>{ const o=document.createElement('option'); o.value=m; o.textContent=m; if(m===s.model) o.selected=true; sel.appendChild(o); });
+  const dl=$('#driverLabel'); if(dl) dl.textContent=(p?p.label:s.base_url)+' 驱动';
+}
 async function openSettings(){
   try{
-    const r=await fetch('/api/settings'); const st=await r.json();
-    $('#setKey').value=''; $('#setKeyMask').textContent = st.has_key ? ('（已保存 '+st.masked+'）') : '（未保存）';
-    $('#setBase').value=st.base_url||'';
-    const s=$('#setStatus'); s.className='set-status'; s.textContent='';
+    const r=await fetch('/api/settings'); const s=await r.json(); SETTINGS_CACHE=s;
+    const psel=$('#setProvider'); psel.innerHTML='';
+    (s.providers||[]).forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.label; psel.appendChild(o); });
+    const norm=u=>(u||'').replace(/\/$/,'');
+    const match=(s.providers||[]).find(p=> norm(p.base_url)===norm(s.base_url));
+    psel.value = match ? match.id : 'custom';
+    $('#setKey').value=''; $('#setKeyMask').textContent = s.has_key ? ('（已保存 '+s.masked+'）') : '（未保存）';
+    $('#setBase').value=s.base_url||''; $('#setModel').value=s.model||'';
+    const st=$('#setStatus'); st.className='set-status'; st.textContent='';
     $('#settingsModal').classList.add('show'); setTimeout(()=>$('#setKey').focus(), 60);
   }catch(e){ toast('读取设置失败：'+e.message); }
 }
 function closeSettings(){ $('#settingsModal').classList.remove('show'); }
 async function saveSettings(){
-  const st=$('#setStatus'); const key=$('#setKey').value.trim(); const base=$('#setBase').value.trim();
+  const st=$('#setStatus'); const key=$('#setKey').value.trim(); const base=$('#setBase').value.trim(); const model=$('#setModel').value.trim();
+  if(!base || !model){ st.className='set-status bad'; st.textContent='Base URL 和模型名不能为空'; return; }
   try{
-    const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:key||undefined, base_url:base||undefined})});
+    const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({provider:$('#setProvider').value, api_key:key||undefined, base_url:base, model})});
     const s=await r.json(); if(!r.ok) throw new Error(s.error||('HTTP '+r.status));
+    applySettings(s);
     st.className='set-status ok'; st.textContent = s.has_key ? ('已保存（'+s.masked+'）') : '已保存，但还没有 Key';
     $('#setKey').value=''; $('#setKeyMask').textContent = s.has_key ? ('（已保存 '+s.masked+'）') : '（未保存）';
     toast('设置已保存');
@@ -792,9 +810,15 @@ async function init(){
   $('#settingsModal').onclick=e=>{ if(e.target.id==='settingsModal') closeSettings(); };
   $('#setSave').onclick=saveSettings;
   $('#setTest').onclick=testSettings;
+  $('#setProvider').onchange=()=>{
+    const p=(SETTINGS_CACHE&&SETTINGS_CACHE.providers||[]).find(x=>x.id===$('#setProvider').value);
+    if(p && p.base_url){ $('#setBase').value=p.base_url; $('#setModel').value=(p.models&&p.models[0])||''; }
+    const st=$('#setStatus'); st.className='set-status'; st.textContent='切换了服务商：填上对应的 API Key 再保存';
+  };
   try{
     const sr=await fetch('/api/settings'); const sj=await sr.json();
-    if(!sj.has_key){ setTimeout(()=>{ toast('先填一下 DeepSeek API Key'); openSettings(); }, 400); }
+    applySettings(sj);
+    if(!sj.has_key){ setTimeout(()=>{ toast('先填一下 API Key'); openSettings(); }, 400); }
   }catch(e){}
   document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ closeDrawer(); closeSkillModal(); closeSettings(); } });
   const comp=$('#composer');
@@ -826,14 +850,22 @@ init();
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
       <h3>设置</h3><button class="icon-btn" id="settingsClose" aria-label="关闭">×</button>
     </div>
-    <p class="hint">填自己的 DeepSeek API Key（在 platform.deepseek.com 创建），只保存在本机 <code>~/.geo-agent/config.json</code>；本机若已有 Pi 的 DeepSeek 凭据会自动复用。</p>
+    <p class="hint">支持任意 OpenAI 兼容接口：DeepSeek、OpenAI、通义千问、Kimi、GLM、OpenRouter、本地 Ollama 等。Key 只保存在本机 <code>~/.geo-agent/config.json</code>。</p>
     <div class="field">
-      <label class="f" for="setKey">DeepSeek API Key <span id="setKeyMask" style="font-family:var(--mono)"></span></label>
+      <label class="f" for="setProvider">服务商</label>
+      <select class="txt" id="setProvider"></select>
+    </div>
+    <div class="field">
+      <label class="f" for="setKey">API Key <span id="setKeyMask" style="font-family:var(--mono)"></span></label>
       <input class="txt" id="setKey" type="password" placeholder="sk-..." autocomplete="off">
     </div>
     <div class="field">
       <label class="f" for="setBase">API Base URL</label>
       <input class="txt" id="setBase" type="text" placeholder="https://api.deepseek.com">
+    </div>
+    <div class="field">
+      <label class="f" for="setModel">模型名</label>
+      <input class="txt" id="setModel" type="text" placeholder="deepseek-flash">
     </div>
     <div class="row-btns">
       <button class="btn-primary" id="setSave">保存</button>
