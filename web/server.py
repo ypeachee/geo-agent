@@ -80,6 +80,15 @@ def index():
     return send_file(str(WEB / "index.html"))
 
 
+@app.get("/fonts/<path:fn>")
+def fonts(fn):
+    base = (WEB / "fonts").resolve()
+    p = (base / fn).resolve()
+    if not str(p).startswith(str(base)) or not p.is_file():
+        return ("not found", 404)
+    return send_file(str(p))
+
+
 @app.get("/api/skills")
 def api_skills():
     return jsonify({"skills": scan_skills(), "builtin_tools": BUILTIN_TOOLS, "models": MODELS, "default_model": DEFAULT_MODEL})
