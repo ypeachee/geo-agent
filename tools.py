@@ -8,7 +8,8 @@ from obspy.signal.trigger import recursive_sta_lta, trigger_onset
 import matplotlib  
 matplotlib.use('Agg')  
 import matplotlib.pyplot as plt  
-BASE_DIR = Path(__file__).resolve().parent  
+import os as _os
+BASE_DIR = Path(_os.environ.get('GEO_AGENT_ROOT') or Path(__file__).resolve().parent)  
 def _resolve_path(path):  
     '''将相对路径解析到项目根目录。'''  
     p = Path(path)  

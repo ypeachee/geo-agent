@@ -83,3 +83,9 @@ Waveforms and field SEG-Y files are not committed (size / course policy). Script
 3. Top-right "设置" → pick a provider (DeepSeek / OpenAI / Qwen / Kimi / GLM / SiliconFlow / OpenRouter / local Ollama / any OpenAI-compatible endpoint, with custom base URL + model name) → paste your own API key → "测试连接" → done. Keys are stored per base URL in `~/.geo-agent/config.json`. The chosen model must support function calling.
 
 The web agent calls DeepSeek directly with a built-in tool loop (`read_skill` / `run_skill`); skills stay in the Pi-compatible `.agents/skills/<name>/SKILL.md + run.py` format, so the same skills work in Pi and in this web app.
+
+## Build a Windows exe (give the app without giving source)
+- `python build_exe.py` -> `dist/geo-agent/` (~840 MB folder with embedded Python + obspy/matplotlib; the other user needs no Python/Pi).
+- Copy `dist/geo-agent/` and double-click `geo-agent.exe`; browser opens http://127.0.0.1:8770/, set API key under "设置".
+- Runtime files unpack to `%USERPROFILE%\geo-agent\` (web assets, `.agents/skills`, uploads, runs); key in `%USERPROFILE%\.geo-agent\config.json`.
+- `web/server.py` and `tools.py` are compiled into the PyInstaller bytecode archive; skill files under `.agents/skills` are plain text data unpacked at runtime, and `--collect-all obspy/matplotlib` leaves library sources in `_internal/`. This hides your app source from casual inspection, not from reverse engineering; for real secrecy deploy it as a remote service.

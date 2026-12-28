@@ -52,3 +52,10 @@
 - 新增技能：在 `.agents/skills/<名字>/` 放 `SKILL.md` + `run.py`，刷新页面左侧自动多一项，Pi 也会自动路由；不需要改 web 代码。
 
 - 2026-12-28 新增：技能管理（网页上传 skill zip → 校验 → 装到 .agents/skills/，可删除，旧版备份到 .skill_backups/）；历史对话抽屉（读 ~/.pi/agent/sessions 的 web_* 会话，点开可续聊）；每轮运行自动归档到 out/web_runs/*.json|md；顶栏「导出报告」下载单页 HTML（内嵌图片、可打印）；工具调用行点击展开参数与结果。
+
+## 打包成 exe（给别人用、不给源码）——2026-12-28
+- 构建（本机，Python 3.10+）：`python build_exe.py` → 产物 `dist/geo-agent/`（整文件夹约 840 MB，含 Python 运行时与 obspy/matplotlib，不需要对方装 Python/Pi）。
+- 分发：把整个 `dist/geo-agent/` 文件夹拷给对方，双击 `geo-agent.exe`（自动打开 http://127.0.0.1:8770/）。
+- 首次运行：资源释放到 `%USERPROFILE%\geo-agent\`（`web/`、`.agents/skills/`、`data/uploads/`、`out/web_runs/`）；API Key 仍在 `%USERPROFILE%\.geo-agent\config.json`（点「设置」填自己的 Key）。
+- exe 里 `server.py` / `tools.py` 已编译进 PYZ 字节码包（不是明文 .py）；`.agents/skills/*` 的 SKILL.md 与 run.py 是运行时释放的数据文件（明文，便于技能管理）；`--collect-all obspy/matplotlib` 会把这两个库的 .py 源文件放进 `_internal/`。**这是防随手看源码，不是防逆向**——要真正保密就走云端服务（只给浏览器入口）。
+- 已知坑（已处理）：frozen 下启动先 `chdir(_MEIPASS)` 否则 obspy.imaging.cm 找不到 `viridis` 色表；`tools.py` 的 BASE_DIR 用环境变量 `GEO_AGENT_ROOT` 指到工作目录，相对路径才能解析到 `%USERPROFILE%\geo-agent\data\...`。

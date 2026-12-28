@@ -11,12 +11,57 @@ from pathlib import Path
 from flask import Flask, request, Response, jsonify, send_file
 
 HERE = Path(__file__).resolve()
-ROOT = HERE.parents[1]          # geo-agent/
-WEB = HERE.parent
+FROZEN = bool(getattr(sys, "frozen", False))
+RES = Path(getattr(sys, "_MEIPASS", str(Path(sys.executable).parent))) if FROZEN else HERE.parents[1]
+if FROZEN:
+    WORK = Path(os.environ.get("USERPROFILE") or os.path.expanduser("~")) / "geo-agent"
+    ROOT = WORK
+    WEB = WORK / "web"
+    os.environ["GEO_AGENT_ROOT"] = str(WORK)
+    try:
+        os.chdir(str(RES))  # frozen 时 obspy/matplotlib 用相对模块路径找数据；先切到 _MEIPASS
+    except Exception:
+        pass
+else:
+    WORK = HERE.parents[1]
+    ROOT = HERE.parents[1]          # geo-agent/
+    WEB = HERE.parent
+
+
+def _bootstrap_frozen():
+    """exe 模式：把打包进来的 web 资源与默认技能释放到可写工作目录（保留用户已装技能）。"""
+    if not FROZEN:
+        return
+    for sub in ("web/fonts", ".agents/skills", "data/uploads", "out/web_runs"):
+        (WORK / sub).mkdir(parents=True, exist_ok=True)
+    src_web = RES / "web"
+    if (src_web / "index.html").exists():
+        shutil.copyfile(str(src_web / "index.html"), str(WEB / "index.html"))
+    if (src_web / "fonts").exists():
+        for f in (src_web / "fonts").iterdir():
+            if f.is_file():
+                shutil.copyfile(str(f), str(WEB / "fonts" / f.name))
+    src_sk = RES / ".agents" / "skills"
+    if src_sk.exists():
+        for f in src_sk.rglob("*"):
+            if f.is_dir():
+                continue
+            rel = f.relative_to(src_sk)
+            dst = WORK / ".agents" / "skills" / rel
+            if not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(str(f), str(dst))
+
+
+_bootstrap_frozen()
 RUNS_DIR = ROOT / "out" / "web_runs"
 SESS_DIR = WEB / "data" / "sessions"
 BACKUP_DIR = ROOT / ".skill_backups"
 CONFIG_PATH = Path(os.environ.get("USERPROFILE") or os.path.expanduser("~")) / ".geo-agent" / "config.json"
+try:  # 让 PyInstaller 把 tools 一起打进 exe（frozen 模式下技能进程内调用）
+    import tools as _tools  # noqa: F401
+except Exception:
+    pass
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024
@@ -272,6 +317,31 @@ def do_tool_call(name, arguments_raw, skills_by_name):
         if not run_py.exists():
             return False, "技能 %s 没有 run.py，只能读说明" % nm
         argv = split_args(args.get("args") or "")
+        if FROZEN:
+            import runpy, contextlib
+            buf, ebuf = io.StringIO(), io.StringIO()
+            old_argv, old_cwd = sys.argv[:], os.getcwd()
+            sys.argv = [str(run_py)] + argv
+            code = 0
+            try:
+                os.chdir(str(ROOT))
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(ebuf):
+                    try:
+                        runpy.run_path(str(run_py), run_name="__main__")
+                    except SystemExit as e:
+                        code = int(e.code) if isinstance(e.code, int) else (0 if e.code is None else 1)
+            except Exception as e:
+                return False, "运行失败：" + str(e) + "\n" + ebuf.getvalue()[-800:]
+            finally:
+                sys.argv = old_argv
+                os.chdir(old_cwd)
+            out, err = buf.getvalue().strip(), ebuf.getvalue().strip()
+            res = out[-5000:]
+            if code != 0:
+                res = (res + "\n[exit=%d]\n" % code + err[-1500:]).strip()
+            if not res:
+                res = ("（无输出，exit=%d）" % code) + (("\n" + err[-800:]) if err else "")
+            return code == 0, res
         try:
             p = subprocess.run([sys.executable, str(run_py)] + argv, cwd=str(ROOT), capture_output=True,
                                text=True, encoding="utf-8", errors="replace", timeout=300)
