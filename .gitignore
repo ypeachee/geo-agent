@@ -1,0 +1,17 @@
+# data & outputs (large; fetch with scripts or use your own)
+data/
+out/
+out_v0_backup/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.env
+.pi/
+# wave files inside skills
+skills/**/*.mseed
+skills/**/out*/
+skills/**/out/
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -1,0 +1,20 @@
+{
+  "name": "geo-seismic-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pi skills for seismic data processing: first-break picking with verify/repick closed loop (miniSEED + SEG-Y), SEG-Y metadata/QC, ambient-noise cross-correlation.",
+  "keywords": [
+    "pi-package",
+    "seismology",
+    "geophysics",
+    "first-break-picking",
+    "segy",
+    "miniseed"
+  ],
+  "license": "MIT",
+  "pi": {
+    "skills": [
+      ".agents/skills"
+    ]
+  }
+}
