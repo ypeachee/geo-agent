@@ -70,20 +70,11 @@ button{font:inherit;cursor:pointer;color:inherit}
 
 /* 欢迎区（编辑式 hero） */
 .welcome{padding:44px 0 8px;animation:rise .45s var(--ease) both}
-.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:52px;align-items:end}
+.hero-grid{display:block}
 .welcome h1{font-family:var(--serif);font-size:clamp(38px,4.5vw,64px);line-height:1.08;letter-spacing:-.01em;font-weight:600;margin:0 0 20px;color:var(--ink);white-space:nowrap}
 .welcome .lead{font-size:15px;line-height:1.8;color:var(--ink-soft);margin:0;max-width:46ch}
 .trace-wrap{margin-top:26px}
 .trace{display:block;width:100%;height:64px}
-.trace-note{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-soft);margin-top:6px;font-family:var(--mono)}
-.trace-note i{font-style:normal;color:var(--accent)}
-.hero-side{padding-bottom:4px}
-.side-h{font-size:13px;color:var(--ink-soft);border-bottom:1px solid var(--line);padding-bottom:8px}
-.flow{list-style:none;margin:0;padding:0}
-.flow li{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink)}
-.flow li span{font-family:var(--mono);font-size:13px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
-.flow li:last-child{border-bottom:none}
-.side-note{margin-top:14px;font-size:13px;color:var(--ink-soft);line-height:1.7}
 
 /* 示例 */
 .examples{margin-top:34px;border-top:1px solid var(--ink)}
@@ -222,7 +213,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 .busy .send{display:none}
 .footer-note{font-size:13px;color:var(--ink-soft);margin-top:10px;text-align:center}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (max-width:960px){.hero-grid{grid-template-columns:1fr;gap:28px}.hero-side{max-width:320px}.welcome h1{white-space:normal}}
+@media (max-width:960px){.welcome h1{white-space:normal}}
 @media (max-width:520px){.welcome h1{white-space:normal}}
 @media (max-width:860px){.sidebar{display:none}.chat{padding-left:20px;padding-right:20px}.topbar{padding:0 20px}.composer-wrap{padding:8px 20px 16px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -411,20 +402,8 @@ function welcome(){
         <p class="lead">用一句中文描述任务。模型选择技能并解读结果，数值全部由可复现的 Python 工具计算；自检不过会自动重拾，仍不过就如实说明未通过。</p>
         <div class="trace-wrap">
           <svg class="trace" id="traceSvg" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <div class="trace-note"><span>原始波形 → 拾取</span><span><i>橙色虚线 = 拾取时刻 t₀</i></span></div>
         </div>
       </div>
-      <aside class="hero-side">
-        <div class="side-h">流程</div>
-        <ol class="flow">
-          <li><span>01</span>拾取</li>
-          <li><span>02</span>自检</li>
-          <li><span>03</span>重拾</li>
-          <li><span>04</span>复检</li>
-          <li><span>05</span>出图</li>
-        </ol>
-        <div class="side-note">4 项技能 · 12 个内置工具<br>放一个新目录就多一个技能</div>
-      </aside>
     </div>
     <div class="examples">
       <div class="h"><span>示例</span><span style="font-family:var(--mono)">5 条</span></div>
