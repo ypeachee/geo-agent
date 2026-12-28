@@ -74,3 +74,5 @@ Waveforms and field SEG-Y files are not committed (size / course policy). Script
 - Run `python web/server.py` → http://127.0.0.1:8770/
 - Sidebar lists skills (auto-scanned from `.agents/skills/` and `skills/`) + 12 builtin tools, search, file upload, reset, model selector; chat streams tool-call cards, the 5-section operator analysis, and result images.
 - To add a skill: drop `SKILL.md` + `run.py` into `.agents/skills/<name>/` — it appears in the sidebar and Pi routes to it, no web code change needed.
+
+- Web UI extras (2026-12-28): skill manager (upload skill zip -> validated install into `.agents/skills/`, delete with backup in `.skill_backups/`); history drawer from Pi sessions; per-run archive in `out/web_runs/*.json|md`; "导出报告" downloads a single-file printable HTML report with embedded images; tool-call rows expand to show args/result.

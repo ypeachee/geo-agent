@@ -42,3 +42,5 @@
 - 启动：`python web/server.py` → http://127.0.0.1:8770/
 - 左侧：模式切换（标准/技能/工具）、技能与内置工具列表（自动扫描 `.agents/skills` 与 `skills/`）、搜索、上传文件、重置对话、模型选择；右侧：欢迎示例、流式对话、工具调用卡片、5 节专业分析、结果出图。
 - 新增技能：在 `.agents/skills/<名字>/` 放 `SKILL.md` + `run.py`，刷新页面左侧自动多一项，Pi 也会自动路由；不需要改 web 代码。
+
+- 2026-12-28 新增：技能管理（网页上传 skill zip → 校验 → 装到 .agents/skills/，可删除，旧版备份到 .skill_backups/）；历史对话抽屉（读 ~/.pi/agent/sessions 的 web_* 会话，点开可续聊）；每轮运行自动归档到 out/web_runs/*.json|md；顶栏「导出报告」下载单页 HTML（内嵌图片、可打印）；工具调用行点击展开参数与结果。
