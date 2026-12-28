@@ -141,6 +141,20 @@ button{font:inherit;cursor:pointer;color:inherit}
 @keyframes bl{50%{opacity:0}}
 .err{font-size:13px;color:#b33814;border-left:2px solid var(--accent);padding:4px 10px;margin-top:8px}
 
+
+/* 附件 */
+.attach-row{max-width:860px;margin:0 auto 8px;display:flex;flex-wrap:wrap;gap:8px}
+.att{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:5px 8px 5px 10px;font-size:13px;color:var(--ink);max-width:100%}
+.att .fn{font-family:var(--mono);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px}
+.att .sz{color:var(--ink-soft);font-family:var(--mono);font-size:13px;font-variant-numeric:tabular-nums}
+.att .rm{border:none;background:none;color:var(--ink-soft);font-size:15px;line-height:1;padding:0 2px;border-radius:3px}
+.att .rm:hover{color:var(--accent)}
+.att.up{color:var(--ink-soft)}
+.att.err{border-color:rgba(255,90,43,.5);color:#b33814}
+.composer.drag{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,90,43,.12)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(8px);background:var(--ink);color:var(--d-ink);font-size:13px;padding:8px 14px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s var(--ease), transform .2s var(--ease);z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
 /* 输入区 */
 .composer-wrap{padding:8px 36px 16px;background:var(--paper)}
 .composer-inner{max-width:860px;margin:0 auto}
@@ -210,6 +224,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     <div class="chat" id="chat"><div class="col" id="col"></div></div>
     <div class="composer-wrap">
       <div class="composer-inner">
+        <div class="attach-row" id="attachRow" style="display:none"></div>
         <div class="composer" id="composer">
           <textarea id="input" rows="1" placeholder="用一句中文描述任务……"></textarea>
           <button class="stop" id="stopBtn">停止</button>
@@ -223,7 +238,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 
 <script>
 const $ = s => document.querySelector(s);
-const state = {skills:[], tools:[], mode:'all', busy:false, controller:null,
+const state = {skills:[], tools:[], mode:'all', busy:false, controller:null, attachments:[],
   session: localStorage.getItem('geo_session') || newSession()};
 function newSession(){ const s='s'+Math.random().toString(36).slice(2,10); localStorage.setItem('geo_session', s); return s; }
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -399,10 +414,18 @@ function autoImages(obj){
   obj.root.querySelector('.assistant-body').appendChild(box);
 }
 
+function fmtSize(n){ n=Number(n)||0; if(n>1048576) return (n/1048576).toFixed(1)+' MB'; if(n>1024) return (n/1024).toFixed(0)+' KB'; return n+' B'; }
+function attachmentPaths(){ return state.attachments.filter(a=>a.path && !a.error).map(a=>a.path); }
 async function send(text){
-  text=(text||'').trim(); if(!text || state.busy) return;
+  text=(text||'').trim();
+  const paths=attachmentPaths();
+  if(state.busy || (!text && !paths.length)) return;
+  const extra = paths.length ? ('已上传文件：' + paths.join('、') + '\n') : '';
+  const body = (extra + (text || '请分析上传的文件')).trim();
+  state.attachments=[]; renderAttachments();
   if($('.welcome')) $('#col').innerHTML='';
-  addUser(text);
+  addUser(body);
+  text = body;
   const obj=addAssistant();
   state.busy=true; $('#main').classList.add('busy'); $('#input').disabled=true;
   const model=$('#modelSel').value; state.controller=new AbortController();
@@ -433,14 +456,47 @@ async function send(text){
   }
 }
 
+function renderAttachments(){
+  const row=$('#attachRow');
+  if(!state.attachments.length){ row.style.display='none'; row.innerHTML=''; return; }
+  row.style.display='flex'; row.innerHTML='';
+  state.attachments.forEach((a,i)=>{
+    const el=document.createElement('span');
+    el.className='att'+(a.error?' err':(a.uploading?' up':''));
+    const info = a.error ? '上传失败：'+a.error : (a.uploading ? '上传中…' : fmtSize(a.size));
+    el.innerHTML=`<span class="fn">${esc(a.name)}</span><span class="sz">${esc(info)}</span>`;
+    if(!a.uploading){
+      const b=document.createElement('button'); b.className='rm'; b.textContent='×'; b.title='移除';
+      b.onclick=()=>{ state.attachments.splice(state.attachments.indexOf(a),1); renderAttachments(); };
+      el.appendChild(b);
+    }
+    row.appendChild(el);
+  });
+}
+let toastTimer=null;
+function toast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'), 2600);
+}
 async function uploadFiles(files){
+  if(!files || !files.length) return;
   for(const f of files){
-    const fd=new FormData(); fd.append('file', f, f.name);
+    const item={name:f.name, size:f.size, uploading:true, path:null, error:null};
+    state.attachments.push(item); renderAttachments();
     try{
-      const r=await fetch('/api/upload',{method:'POST', body:fd}); const j=await r.json();
-      if(j.path){ const inp=$('#input'); inp.value=(inp.value ? inp.value.replace(/\s*$/,'')+' ' : '')+j.path+' '; inp.focus(); }
-    }catch(e){ alert('上传失败：'+e.message); }
+      const fd=new FormData(); fd.append('file', f, f.name);
+      const r=await fetch('/api/upload',{method:'POST', body:fd});
+      let j={}; try{ j=await r.json(); }catch(e){}
+      if(!r.ok || !j.path) throw new Error(j.error || ('HTTP '+r.status));
+      item.path=j.path; item.name=j.name||f.name; item.size=j.size||f.size; item.uploading=false;
+    }catch(e){
+      item.uploading=false; item.error=e.message||'网络错误';
+      toast('上传失败：'+item.name+' '+(e.message||''));
+    }
+    renderAttachments();
   }
+  const ok=state.attachments.filter(a=>a.path && !a.error);
+  if(ok.length){ toast('已上传 '+ok.length+' 个文件：'+(ok[ok.length-1].name)+' · 直接发送或写一句问题'); }
 }
 
 async function init(){
@@ -461,9 +517,14 @@ async function init(){
   $('#stopBtn').onclick=()=>{ if(state.controller) state.controller.abort(); };
   $('#resetBtn').onclick=()=>{ state.session=newSession(); if(state.controller) state.controller.abort(); state.busy=false; $('#main').classList.remove('busy'); welcome(); };
   $('#fileInput').onchange=e=>{ uploadFiles([...e.target.files]); e.target.value=''; };
+  const comp=$('#composer');
+  ['dragenter','dragover'].forEach(ev=> document.addEventListener(ev, e=>{ e.preventDefault(); comp.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(ev=> document.addEventListener(ev, e=>{ e.preventDefault(); if(ev==='dragleave' && e.relatedTarget) return; comp.classList.remove('drag'); }));
+  document.addEventListener('drop', e=>{ const fs=[...(e.dataTransfer?.files||[])]; if(fs.length) uploadFiles(fs); });
   input.focus();
 }
 init();
 </script>
+<div class="toast" id="toast"></div>
 </body>
 </html>

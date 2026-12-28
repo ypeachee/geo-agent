@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve()
 ROOT = HERE.parents[1]          # geo-agent/
 WEB = HERE.parent
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024  # 512 MB 上传上限
 
 MODELS = ["deepseek/deepseek-flash", "deepseek/deepseek-v4-pro"]
 DEFAULT_MODEL = "deepseek/deepseek-flash"
@@ -108,6 +109,11 @@ def api_file():
     return send_file(str(p))
 
 
+@app.errorhandler(413)
+def too_large(e):
+    return jsonify({"error": "文件超过 512 MB 上限"}), 413
+
+
 @app.post("/api/upload")
 def api_upload():
     f = request.files.get("file")
@@ -125,7 +131,10 @@ def api_upload():
     while dest.exists():
         dest = up / (f"{stem}_{i}{('.' + ext) if ext else ''}")
         i += 1
-    f.save(str(dest))
+    try:
+        f.save(str(dest))
+    except Exception as e:
+        return jsonify({"error": "保存失败：" + str(e)}), 500
     rel = str(dest.relative_to(ROOT)).replace("\\", "/")
     return jsonify({"path": rel, "name": dest.name, "size": dest.stat().st_size})
 
