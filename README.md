@@ -37,3 +37,8 @@
 - 根目录已放 `package.json`（name `geo-seismic-skills`，keywords 含 `pi-package`，`pi.skills` → `.agents/skills`），四个 skill 即包内容。
 - 本机已 `pi install .`，`pi list` 显示 `D:\Projects\毕业\geo-agent`；改 skill 后 `/reload` 热加载。
 - 给别人/给老师演示：拷目录后 `pi install <路径>`；以后推到 GitHub 可 `pi install git:github.com/<user>/geo-agent` 或发 npm `pi install npm:geo-seismic-skills`。
+
+## Web 界面（GeoAgent 风格，2026-12-28）
+- 启动：`python web/server.py` → http://127.0.0.1:8770/
+- 左侧：模式切换（标准/技能/工具）、技能与内置工具列表（自动扫描 `.agents/skills` 与 `skills/`）、搜索、上传文件、重置对话、模型选择；右侧：欢迎示例、流式对话、工具调用卡片、5 节专业分析、结果出图。
+- 新增技能：在 `.agents/skills/<名字>/` 放 `SKILL.md` + `run.py`，刷新页面左侧自动多一项，Pi 也会自动路由；不需要改 web 代码。

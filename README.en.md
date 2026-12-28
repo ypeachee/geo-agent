@@ -69,3 +69,8 @@ Waveforms and field SEG-Y files are not committed (size / course policy). Script
 - On SEG-Y shot 58 of `LG2D-871303-shot.sgy` the consensus still fails the moveout trend (left wing residual 435 ms, right wing ρ=0.02) → the agent reports "未通过，建议人工复核" — a true failure case.
 - 30-day LHZ ambient-noise cross-correlation peak (225 s) is a method demo, not a reliable group-velocity measurement.
 - No fine-tuning, no local LLM required; tested with DeepSeek via Pi.
+
+## Web UI (GeoAgent-style)
+- Run `python web/server.py` → http://127.0.0.1:8770/
+- Sidebar lists skills (auto-scanned from `.agents/skills/` and `skills/`) + 12 builtin tools, search, file upload, reset, model selector; chat streams tool-call cards, the 5-section operator analysis, and result images.
+- To add a skill: drop `SKILL.md` + `run.py` into `.agents/skills/<name>/` — it appears in the sidebar and Pi routes to it, no web code change needed.
